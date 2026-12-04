@@ -1,0 +1,22 @@
+# Nicolás Cortese — Diseñador Multimedia y UX/UI.
+
+> Portfolio estilo álbum interactivo de Nicolás Cortese. Especializado en diseño gráfico, diseño de interfaces UX/UI, edición de video y desarrollo Frontend.
+
+## Sobre mí
+Diseñador gráfico y multimedia con enfoque en identidad visual, diseño de interfaces digitales, contenido audiovisual para redes y desarrollo Frontend.
+
+## Proyectos Destacados
+- **FIXEA**: Plataforma web y extensión de Chrome para revisión visual colaborativa en entornos de QA.
+- **UmaiVerse**: Manual de identidad visual, piezas gráficas impresas y digitales para canal de streaming.
+- **Identidad & Campañas (TC&NC)**: Gestión visual, editorial y social media.
+- **Producción Audiovisual**: Edición de video, piezas deportivas y series documentales cortas.
+
+## Habilidades y Herramientas
+- **Diseño & Edición**: Figma, Adobe Photoshop, Illustrator, After Effects, Premiere Pro.
+- **Desarrollo Frontend**: HTML, CSS, JavaScript, React, Vite, Tailwind CSS.
+
+## Contacto y Enlaces
+- Portfolio Web: https://portfoliofinal-cortese-maimo-progra.vercel.app/
+- LinkedIn: https://www.linkedin.com/in/nicolascortese/
+- Behance / Portfolio: https://www.behance.net/nicolascortese2
+- Email: nicolascortese2004@gmail.com
