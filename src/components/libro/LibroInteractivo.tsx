@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import HTMLFlipBook from "react-pageflip";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Code2, GraduationCap } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Code2, GraduationCap, Minus, Plus } from "lucide-react";
 import { Figurita } from "../Figurita";
 import ClimaWidget from "../ClimaWidget";
 import ProyectoModal from "../ProyectoModal";
@@ -861,7 +861,81 @@ interface FlipBookRef {
     flipNext: () => void;
     flipPrev: () => void;
     flip: (pagina: number) => void;
+    update: () => void;
   } | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* ESCALA RESPONSIVE DEL LIBRO                                         */
+/* El spread (dos páginas) mide 1000 x 700: se calcula el rectángulo   */
+/* más grande con esa proporción que entra en la pantalla, dejando     */
+/* solo el aire justo para las flechas, la barra de zoom y el folio.   */
+/* ------------------------------------------------------------------ */
+
+const PROPORCION_SPREAD = (BASE_W * 2) / BASE_H; // 1000 / 700
+
+interface Medidas {
+  /* tamaño útil de la pantalla (el escenario) */
+  escenarioW: number;
+  escenarioH: number;
+  /* tamaño del libro abierto (spread) */
+  libroW: number;
+  libroH: number;
+}
+
+function calcularMedidas(escenarioW: number, escenarioH: number): Medidas {
+  // Margen lateral: en celulares casi nada; en tablet/desktop, el lugar de las flechas laterales.
+  const margenX = escenarioW >= 1024 ? 112 : escenarioW >= 768 ? 84 : 10;
+  // Margen vertical (arriba y abajo iguales para que quede centrado): barra de zoom y folio.
+  const margenY = escenarioH < 500 ? 40 : 52;
+
+  const dispW = Math.max(0, escenarioW - margenX * 2);
+  const dispH = Math.max(0, escenarioH - margenY * 2);
+
+  // Se toma el lado que limita: así nunca se deforma ni se corta.
+  const libroW = Math.floor(Math.min(dispW, dispH * PROPORCION_SPREAD));
+  const libroH = Math.floor(libroW / PROPORCION_SPREAD);
+
+  return { escenarioW, escenarioH, libroW, libroH };
+}
+
+/* ------------------------------------------------------------------ */
+/* ZOOM                                                                */
+/* ------------------------------------------------------------------ */
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 3;
+const ZOOM_PASO = 0.25;
+const MARGEN_PAN = 24;
+
+interface Vista {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+const VISTA_INICIAL: Vista = { zoom: 1, x: 0, y: 0 };
+
+/* Limita el desplazamiento para que el libro ampliado nunca se pierda de vista. */
+function limitarVista(vista: Vista, medidas: Medidas): Vista {
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, vista.zoom));
+  if (zoom <= ZOOM_MIN) return VISTA_INICIAL;
+  const sobraX = medidas.libroW * zoom - medidas.escenarioW;
+  const sobraY = medidas.libroH * zoom - medidas.escenarioH;
+  const maxX = sobraX > 0 ? sobraX / 2 + MARGEN_PAN : 0;
+  const maxY = sobraY > 0 ? sobraY / 2 + MARGEN_PAN : 0;
+  return {
+    zoom,
+    x: Math.min(maxX, Math.max(-maxX, vista.x)),
+    y: Math.min(maxY, Math.max(-maxY, vista.y)),
+  };
+}
+
+/* Cambia el zoom dejando fijo el punto (px, py), medido desde el centro del libro. */
+function zoomEnPunto(vista: Vista, nuevoZoom: number, px: number, py: number): Vista {
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nuevoZoom));
+  const k = zoom / vista.zoom;
+  return { zoom, x: px - (px - vista.x) * k, y: py - (py - vista.y) * k };
 }
 
 function etiquetaPagina(pagina: number, total: number) {
@@ -877,9 +951,81 @@ export default function LibroInteractivo({ repos, github }: Props) {
   const [slugAbierto, setSlugAbierto] = useState<string | null>(null);
   const total = 16;
 
-  const anterior = () => libro.current?.pageFlip()?.flipPrev();
-  const siguiente = () => libro.current?.pageFlip()?.flipNext();
-  const irA = (destino: number) => libro.current?.pageFlip()?.flip(destino);
+  /* --- Escala responsive --- */
+  const escenario = useRef<HTMLDivElement>(null);
+  const caja = useRef<HTMLDivElement>(null);
+  const [medidas, setMedidas] = useState<Medidas>(() => calcularMedidas(window.innerWidth, window.innerHeight));
+
+  useEffect(() => {
+    const el = escenario.current;
+    if (!el) return;
+    const medir = () => {
+      if (el.clientWidth === 0 || el.clientHeight === 0) return;
+      setMedidas(calcularMedidas(el.clientWidth, el.clientHeight));
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    window.addEventListener("resize", medir);
+    window.addEventListener("orientationchange", medir);
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("resize", medir);
+      window.removeEventListener("orientationchange", medir);
+    };
+  }, []);
+
+  // react-pageflip mide su contenedor en el "resize" de la ventana, que puede llegar antes
+  // de que React aplique el tamaño nuevo: se le pide que vuelva a medir con la caja ya actualizada.
+  useEffect(() => {
+    libro.current?.pageFlip()?.update();
+  }, [medidas.libroW, medidas.libroH]);
+
+  /* --- Zoom --- */
+  const [vista, setVistaCruda] = useState<Vista>(VISTA_INICIAL);
+  const [arrastrando, setArrastrando] = useState(false);
+  const medidasRef = useRef(medidas);
+  medidasRef.current = medidas;
+  const vistaRef = useRef(vista);
+  vistaRef.current = vista;
+
+  const setVista = useCallback((siguienteVista: Vista | ((v: Vista) => Vista)) => {
+    setVistaCruda((v) => {
+      const nueva = typeof siguienteVista === "function" ? siguienteVista(v) : siguienteVista;
+      return limitarVista(nueva, medidasRef.current);
+    });
+  }, []);
+
+  const resetZoom = useCallback(() => setVistaCruda(VISTA_INICIAL), []);
+  const acercar = () => setVista((v) => zoomEnPunto(v, v.zoom + ZOOM_PASO, 0, 0));
+  const alejar = () => setVista((v) => zoomEnPunto(v, v.zoom - ZOOM_PASO, 0, 0));
+  const ampliado = vista.zoom > ZOOM_MIN;
+
+  // Si cambia el tamaño de la pantalla, se re-encuadra el desplazamiento.
+  useEffect(() => {
+    setVista((v) => v);
+  }, [medidas, setVista]);
+
+  /* Punto de la pantalla expresado desde el centro del libro (origen del zoom). */
+  const desdeCentro = (clientX: number, clientY: number) => {
+    const rect = caja.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return { x: clientX - (rect.left + rect.width / 2), y: clientY - (rect.top + rect.height / 2) };
+  };
+
+  // Al cambiar de página el zoom vuelve a 100%.
+  const anterior = () => {
+    resetZoom();
+    libro.current?.pageFlip()?.flipPrev();
+  };
+  const siguiente = () => {
+    resetZoom();
+    libro.current?.pageFlip()?.flipNext();
+  };
+  const irA = (destino: number) => {
+    resetZoom();
+    libro.current?.pageFlip()?.flip(destino);
+  };
 
   const proyectoAbierto = slugAbierto ? obtenerProyecto(slugAbierto) : null;
 
@@ -889,10 +1035,122 @@ export default function LibroInteractivo({ repos, github }: Props) {
     const alPresionar = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") siguiente();
       if (e.key === "ArrowLeft") anterior();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "+" || e.key === "=") acercar();
+      if (e.key === "-" || e.key === "_") alejar();
+      if (e.key === "0") resetZoom();
     };
     window.addEventListener("keydown", alPresionar);
     return () => window.removeEventListener("keydown", alPresionar);
   }, [slugAbierto]);
+
+  // Rueda del mouse: Ctrl/⌘ + rueda (o pellizco en trackpad) hace zoom en el puntero;
+  // con el libro ampliado, la rueda sola lo desplaza. Sin zoom, la rueda no hace nada nuevo.
+  useEffect(() => {
+    const el = escenario.current;
+    if (!el || slugAbierto) return;
+    const alGirar = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const p = desdeCentro(e.clientX, e.clientY);
+        const factor = Math.exp(-e.deltaY * 0.0025);
+        setVista((v) => zoomEnPunto(v, v.zoom * factor, p.x, p.y));
+      } else if (vistaRef.current.zoom > ZOOM_MIN) {
+        e.preventDefault();
+        setVista((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+      }
+    };
+    el.addEventListener("wheel", alGirar, { passive: false });
+    return () => el.removeEventListener("wheel", alGirar);
+  }, [slugAbierto, setVista]);
+
+  /* --- Capa de desplazamiento (solo con zoom > 100%) ---
+   * Mientras el libro está ampliado, una capa transparente toma el mouse y el touch:
+   * arrastrar mueve la vista, pellizcar ajusta el zoom y un toque simple se reenvía
+   * al elemento de abajo (figuritas, links, botones siguen funcionando).
+   * Así el plegado de página de react-pageflip no se dispara con el libro escalado. */
+  const capa = useRef<HTMLDivElement>(null);
+  const punteros = useRef(new Map<number, { x: number; y: number }>());
+  const gesto = useRef({ movido: 0, pellizco: 0 });
+
+  useEffect(() => {
+    const el = capa.current;
+    if (!el) return;
+    // Que react-pageflip (escucha en window) no vea estos eventos y no dibuje esquinas.
+    const cortar = (e: Event) => e.stopPropagation();
+    const tipos = ["mousedown", "mousemove", "mouseup", "touchstart", "touchmove", "touchend"];
+    for (const tipo of tipos) el.addEventListener(tipo, cortar);
+    return () => {
+      for (const tipo of tipos) el.removeEventListener(tipo, cortar);
+    };
+  }, [ampliado]);
+
+  const distancia = () => {
+    const [a, b] = [...punteros.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  const alBajarPuntero = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (punteros.current.size === 1) gesto.current = { movido: 0, pellizco: 0 };
+    if (punteros.current.size === 2) gesto.current.pellizco = distancia();
+    setArrastrando(true);
+  };
+
+  const alMoverPuntero = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const previo = punteros.current.get(e.pointerId);
+    if (!previo) return;
+    const actual = { x: e.clientX, y: e.clientY };
+    punteros.current.set(e.pointerId, actual);
+
+    if (punteros.current.size >= 2) {
+      // Pellizco: zoom anclado en el punto medio de los dos dedos.
+      const d = distancia();
+      const [a, b] = [...punteros.current.values()];
+      const medio = desdeCentro((a.x + b.x) / 2, (a.y + b.y) / 2);
+      if (gesto.current.pellizco > 0) {
+        const factor = d / gesto.current.pellizco;
+        setVista((v) => zoomEnPunto(v, v.zoom * factor, medio.x, medio.y));
+      }
+      gesto.current.pellizco = d;
+      gesto.current.movido += 100;
+      return;
+    }
+
+    const dx = actual.x - previo.x;
+    const dy = actual.y - previo.y;
+    gesto.current.movido += Math.abs(dx) + Math.abs(dy);
+    setVista((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+  };
+
+  const alSoltarPuntero = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!punteros.current.has(e.pointerId)) return;
+    punteros.current.delete(e.pointerId);
+    if (punteros.current.size === 1) gesto.current.pellizco = 0;
+    if (punteros.current.size > 0) return;
+    setArrastrando(false);
+
+    // Toque sin arrastre: se reenvía el clic al contenido que está debajo de la capa.
+    if (e.type === "pointerup" && gesto.current.movido < 6 && capa.current) {
+      capa.current.style.pointerEvents = "none";
+      const destino = document.elementFromPoint(e.clientX, e.clientY);
+      capa.current.style.pointerEvents = "";
+      if (destino && caja.current?.contains(destino)) {
+        destino.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY }),
+        );
+      }
+    }
+  };
+
+  const estiloZoom: CSSProperties = ampliado
+    ? {
+        transform: `translate3d(${vista.x}px, ${vista.y}px, 0) scale(${vista.zoom})`,
+        transformOrigin: "center center",
+        transition: arrastrando ? "none" : "transform 220ms ease-out",
+      }
+    : { transition: "transform 220ms ease-out" };
 
   // Con el libro cerrado, la tapa queda centrada en pantalla.
   const desplazamiento = pagina === 0 ? "-translate-x-1/4" : pagina >= total - 1 ? "translate-x-1/4" : "translate-x-0";
@@ -901,7 +1159,11 @@ export default function LibroInteractivo({ repos, github }: Props) {
     "absolute top-1/2 z-50 hidden -translate-y-1/2 rounded-full border border-white/20 p-3.5 text-[#F2EFE7] transition-colors hover:border-[#FF704A] hover:bg-[#FF704A] hover:text-[#1E2A44] disabled:pointer-events-none disabled:opacity-0 md:block";
 
   return (
-    <div className="relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-[#1E2A44]">
+    <div
+      ref={escenario}
+      className="relative flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#1E2A44]"
+      style={{ height: "100dvh" }}
+    >
       <Cruz className="pointer-events-none absolute left-6 top-6 h-4 w-4 text-white/25" />
       <Cruz className="pointer-events-none absolute bottom-6 right-6 h-4 w-4 text-white/25" />
 
@@ -913,15 +1175,13 @@ export default function LibroInteractivo({ repos, github }: Props) {
         <ChevronRight size={24} />
       </button>
 
-      {/* CAJA SEGURA DEL LIBRO: 80vh de alto como máximo, proporción del spread 1000 x 700 */}
-      <div className="relative z-10 flex h-[80vh] w-[90vw] items-center justify-center md:w-[82vw]">
-        <div
-          className="relative w-full"
-          style={{
-            maxWidth: "min(1000px, calc(80vh * (1000 / 700)))",
-            aspectRatio: "1000 / 700",
-          }}
-        >
+      {/* CAJA DEL LIBRO: el spread 1000 x 700 más grande que entra en la pantalla (ver calcularMedidas) */}
+      <div
+        ref={caja}
+        className="relative z-10 flex shrink-0 items-center justify-center"
+        style={{ width: medidas.libroW, height: medidas.libroH }}
+      >
+        <div className="relative h-full w-full" style={{ ...estiloZoom, aspectRatio: "1000 / 700" }}>
           <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-700 ease-in-out ${desplazamiento}`}>
             {/* @ts-expect-error: los tipos de react-pageflip exigen todas las props opcionales */}
             <HTMLFlipBook
@@ -930,10 +1190,10 @@ export default function LibroInteractivo({ repos, github }: Props) {
               width={500}
               height={700}
               size="stretch"
-              minWidth={150}
-              maxWidth={700}
-              minHeight={210}
-              maxHeight={1000}
+              minWidth={100}
+              maxWidth={2000}
+              minHeight={140}
+              maxHeight={2800}
               showCover
               usePortrait={false}
               mobileScrollSupport={false}
@@ -943,7 +1203,10 @@ export default function LibroInteractivo({ repos, github }: Props) {
               showPageCorners
               useMouseEvents
               disableFlipByClick
-              onFlip={(e: { data: number }) => setPagina(e.data)}
+              onFlip={(e: { data: number }) => {
+                setPagina(e.data);
+                resetZoom();
+              }}
             >
               <div className="pagina" data-density="hard">
                 <PaginaTapa />
@@ -1011,6 +1274,56 @@ export default function LibroInteractivo({ repos, github }: Props) {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Capa de desplazamiento: solo existe con el libro ampliado */}
+      {ampliado && (
+        <div
+          ref={capa}
+          aria-hidden="true"
+          className="absolute inset-0 z-[15]"
+          style={{ cursor: arrastrando ? "grabbing" : "grab", touchAction: "none" }}
+          onPointerDown={alBajarPuntero}
+          onPointerMove={alMoverPuntero}
+          onPointerUp={alSoltarPuntero}
+          onPointerCancel={alSoltarPuntero}
+          onDoubleClick={resetZoom}
+        />
+      )}
+
+      {/* Control de zoom: discreto, arriba a la derecha */}
+      <div
+        role="group"
+        aria-label="Zoom del álbum"
+        className="absolute right-3 top-3 z-50 flex items-center rounded-full border border-white/20 bg-[#1E2A44]/80 text-[#F2EFE7]/80 backdrop-blur-sm md:right-6 md:top-4"
+      >
+        <button
+          type="button"
+          onClick={alejar}
+          disabled={vista.zoom <= ZOOM_MIN}
+          aria-label="Alejar"
+          className="rounded-full p-2 transition-colors hover:text-[#FF704A] disabled:opacity-30"
+        >
+          <Minus size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={resetZoom}
+          aria-label="Restablecer zoom al 100%"
+          title="Restablecer al 100%"
+          className="min-w-[44px] px-1 text-center font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-colors hover:text-[#FF704A]"
+        >
+          {Math.round(vista.zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={acercar}
+          disabled={vista.zoom >= ZOOM_MAX}
+          aria-label="Acercar"
+          className="rounded-full p-2 transition-colors hover:text-[#FF704A] disabled:opacity-30"
+        >
+          <Plus size={14} />
+        </button>
       </div>
 
       {/* Barra inferior: número de página y, en celulares, los botones */}
