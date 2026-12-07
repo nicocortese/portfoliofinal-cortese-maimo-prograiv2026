@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import HTMLFlipBook from "react-pageflip";
-import { ArrowUpRight, ChevronLeft, ChevronRight, GraduationCap } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Code2, GraduationCap, Minus, Plus } from "lucide-react";
 import { Figurita } from "../Figurita";
 import ClimaWidget from "../ClimaWidget";
 import ProyectoModal from "../ProyectoModal";
 import LogoInteractivo from "../LogoInteractivo";
-import { ALBUM_DISENO, ALBUM_REDES, ALBUM_UXUI, ALBUM_VIDEO, type AlbumFigure, type AlbumSection } from "../../data/albumData";
+import { ALBUM_DISENO, ALBUM_REDES, ALBUM_UXUI, ALBUM_VIDEO, type AlbumSection } from "../../data/albumData";
 import {
   CONTACTO,
   EDUCACION,
@@ -19,7 +19,7 @@ import {
 import { FRONTEND_PROJECTS, GITHUB_USER, type FrontendProject } from "../../data/projectsData";
 import { obtenerProyecto } from "../../data/proyectosDetalle";
 
-/* Datos que llegan desde la API de GitHub (index.astro). */
+/* Datos que llegan desde la API de GitHub (los pide index.astro). */
 export interface RepoData {
   name: string;
   description: string | null;
@@ -29,7 +29,7 @@ export interface RepoData {
   pushed_at: string;
 }
 
-/* Métricas sobre todos los repos públicos (index.astro). */
+/* Métricas sobre todos los repos públicos (las calcula index.astro). */
 export interface GithubResumen {
   totalRepos: number;
   conDeploy: number;
@@ -52,7 +52,7 @@ const BASE_H = 700;
 const NAVY = "#1E2A44";
 
 /* ------------------------------------------------------------------ */
-/* PIEZAS DE IDENTIDAD DE MARCA: cruces finas (+) y flechas (↗)            */
+/* PIEZAS DE IDENTIDAD: solo cruces finas (+) y flechas (↗)            */
 /* ------------------------------------------------------------------ */
 
 function Cruz({ className = "" }: { className?: string }) {
@@ -66,19 +66,11 @@ function Cruz({ className = "" }: { className?: string }) {
 function formatearFecha(valor: string) {
   const fecha = new Date(valor);
   if (Number.isNaN(fecha.getTime())) return "";
-  // Fecha exacta en horario argentino: DD/MM/AAAA.
-  const partes = new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: "America/Argentina/Buenos_Aires",
-  }).formatToParts(fecha);
-  const valorDe = (tipo: string) => partes.find((parte) => parte.type === tipo)?.value ?? "";
-  return `${valorDe("day")}/${valorDe("month")}/${valorDe("year")}`;
+  return new Intl.DateTimeFormat("es-AR", { month: "short", year: "numeric" }).format(fecha).replace(".", "");
 }
 
 /* ------------------------------------------------------------------ */
-/* LIENZO ESCALABLE:                     */
+/* LIENZO ESCALABLE: el contenido nunca se recorta                     */
 /* ------------------------------------------------------------------ */
 
 function Lienzo({ children }: { children: ReactNode }) {
@@ -120,7 +112,7 @@ function Lienzo({ children }: { children: ReactNode }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* HOJA BASE + FOLIO + ENCABEZADO                            */
+/* HOJA BASE (#F2EFE7) + FOLIO + ENCABEZADO                            */
 /* ------------------------------------------------------------------ */
 
 function Hoja({ children, lado, folio }: { children: ReactNode; lado: "izq" | "der"; folio: string }) {
@@ -140,6 +132,7 @@ function Hoja({ children, lado, folio }: { children: ReactNode; lado: "izq" | "d
           </span>
         </div>
       </Lienzo>
+      {/* sombra suave del lomo */}
       <div
         aria-hidden="true"
         className={`pointer-events-none absolute inset-y-0 w-10 ${
@@ -164,7 +157,7 @@ function Encabezado({ eyebrow, titulo, bajada }: { eyebrow: string; titulo: stri
 }
 
 /* ------------------------------------------------------------------ */
-/* 00 · TAPA:                                                           */
+/* 00 · TAPA                                                           */
 /* ------------------------------------------------------------------ */
 
 function PaginaTapa() {
@@ -202,10 +195,14 @@ function PaginaTapa() {
               </div>
               <img
                 src={PERFIL.foto}
+                alt={PERFIL.nombre}
                 className="aspect-[4/5] w-full rounded-xl object-cover"
               />
               <div className="px-0.5 pt-1.5">
                 <span className="block font-display text-[13px] font-bold leading-tight">{PERFIL.nombre}</span>
+                <span className="block font-mono text-[7px] uppercase tracking-[0.2em] text-[#1E2A44]/55">
+                  {PERFIL.rol}
+                </span>
               </div>
             </div>
 
@@ -220,7 +217,7 @@ function PaginaTapa() {
           </div>
 
           <div className="relative flex h-14 shrink-0 items-center justify-between bg-[#1E2A44] px-11 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#F2EFE7]">
-            <span>Portfolio final · Programación IV · </span>
+            <span>Portfolio final · Programación IV</span>
             <span className="text-[#FF704A]">19 figuritas</span>
           </div>
         </div>
@@ -231,20 +228,19 @@ function PaginaTapa() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 01 · ÍNDICE + CLIMA:                                                 */
+/* 01 · ÍNDICE + CLIMA                                                 */
 /* ------------------------------------------------------------------ */
 
 const INDICE = [
   { pagina: 2, titulo: "Perfil" },
-  { pagina: 3, titulo: "Fuera de pantalla" },
-  { pagina: 5, titulo: "Experiencia" },
-  { pagina: 6, titulo: "Educación" },
-  { pagina: 7, titulo: "UX / UI" },
-  { pagina: 9, titulo: "Diseño gráfico" },
-  { pagina: 11, titulo: "Video" },
-  { pagina: 13, titulo: "Redes" },
-  { pagina: 15, titulo: "Frontend" },
-  { pagina: 17, titulo: "Contacto" },
+  { pagina: 3, titulo: "Experiencia" },
+  { pagina: 4, titulo: "Educación" },
+  { pagina: 5, titulo: "UX / UI" },
+  { pagina: 7, titulo: "Diseño gráfico" },
+  { pagina: 9, titulo: "Video" },
+  { pagina: 11, titulo: "Redes" },
+  { pagina: 13, titulo: "Frontend" },
+  { pagina: 15, titulo: "Contacto" },
 ];
 
 function PaginaIndice({ irA }: { irA: IrA }) {
@@ -279,12 +275,12 @@ function PaginaIndice({ irA }: { irA: IrA }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 02 · PERFIL:                                                        */
+/* 02 · PERFIL                                                         */
 /* ------------------------------------------------------------------ */
 
 function ChipSkill({ skill }: { skill: Skill }) {
   return (
-    <li className="chip-skill flex items-center gap-1.5 rounded-full border border-[#1E2A44]/15 bg-white px-2.5 py-1 text-[11px] font-medium">
+    <li className="flex items-center gap-1.5 rounded-full border border-[#1E2A44]/15 bg-white px-2.5 py-1 text-[11px] font-medium">
       {skill.logo && <img src={skill.logo} alt="" className="h-3.5 w-3.5 object-contain" />}
       {skill.nombre}
     </li>
@@ -295,12 +291,12 @@ function PaginaPerfil() {
   return (
     <Hoja lado="der" folio="02">
       <div className="flex shrink-0 items-center gap-4">
-        <img src={PERFIL.foto} alt={PERFIL.nombre} className="h-[96px] w-[96px] shrink-0 rounded-2xl object-cover" />
+        <img src={PERFIL.foto} alt={PERFIL.nombre} className="h-[84px] w-[84px] shrink-0 rounded-2xl object-cover" />
         <div className="min-w-0">
           <span className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#FF704A]">
             <Cruz className="h-2.5 w-2.5" /> 02 · Perfil
           </span>
-          <h2 className="mt-1 font-display text-[30px] font-black uppercase leading-[0.9] tracking-[-0.02em]">
+          <h2 className="mt-1 font-display text-[32px] font-black uppercase leading-[0.9] tracking-[-0.02em]">
             {PERFIL.nombre}
           </h2>
           <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#1E2A44]/60">
@@ -309,14 +305,15 @@ function PaginaPerfil() {
         </div>
       </div>
 
-      {/* Bio completa: */}
-      <div className="mt-5 flex flex-col gap-2.5 text-[13.5px] font-light leading-[1.55] text-[#1E2A44]/85">
+      <div className="mt-4 flex flex-col gap-2 text-[13px] font-light leading-snug text-[#1E2A44]/80">
         {PERFIL.bio.map((parrafo) => (
-          <p key={parrafo.slice(0, 30)}>{parrafo}</p>
+          <p key={parrafo.slice(0, 30)} className="line-clamp-3">
+            {parrafo}
+          </p>
         ))}
       </div>
 
-      <div className="mt-5 flex flex-col gap-3">
+      <div className="mt-4 flex flex-col gap-2.5">
         <div>
           <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#1E2A44]/50">Diseño</span>
           <ul className="mt-1.5 flex flex-wrap gap-1.5">
@@ -335,97 +332,20 @@ function PaginaPerfil() {
         </div>
       </div>
 
-      <div className="mt-auto pt-5">
-        <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#1E2A44]/50">Actualmente</span>
-        <ul className="mt-2 flex flex-col border-t border-[#1E2A44]/15">
-          {[
-            { rotulo: "Cursando", detalle: "Lic. en Tecnología Multimedial · UMAI" },
-            { rotulo: "Trabajando", detalle: "Paseo Güemes Hotel" },
-            { rotulo: "Abierto a", detalle: "Diseño, video, redes y frontend" },
-          ].map((item) => (
-            <li key={item.rotulo} className="flex items-baseline gap-3 border-b border-[#1E2A44]/15 py-1.5">
-              <span className="w-[72px] shrink-0 font-mono text-[9px] font-bold uppercase tracking-[0.12em] text-[#FF704A]">
-                {item.rotulo}
-              </span>
-              <span className="min-w-0 text-[11.5px] leading-snug text-[#1E2A44]/80">{item.detalle}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Hoja>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* 03 · 04 · FUERA DE LA PANTALLA (hobbies):        */
-/* ------------------------------------------------------------------ */
-
-function PaginaHobbiesIntro() {
-  return (
-    <Hoja lado="izq" folio="03">
-      <span className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#FF704A]">
-        <Cruz className="h-2.5 w-2.5" /> 03 · Fuera de la pantalla
+      <span className="mt-4 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#1E2A44]/50">
+        Fuera de la pantalla
       </span>
-
-      <h2 className="mt-3 font-display text-[46px] font-black uppercase leading-[0.86] tracking-[-0.03em]">
-        Lo que hago
-        <br />
-        cuando no
-        <br />
-        estoy
-        <br />
-        <span className="text-[#FF704A]">diseñando</span>
-      </h2>
-
-      <p className="mt-3 max-w-[36ch] text-[13.5px] font-light leading-snug text-[#1E2A44]/70">
-        Fuera del monitor también se entrena el ojo:
-      </p>
-
-      <ul className="mt-4 flex flex-col border-t border-[#1E2A44]/15">
-        {HOBBIES.map((hobby) => (
-          <li key={hobby.numero} className="flex items-start gap-3 border-b border-[#1E2A44]/15 py-2">
-            <span className="w-8 shrink-0 font-mono text-[10px] font-bold text-[#FF704A]">#{hobby.numero}</span>
-            <div className="min-w-0">
-              <span className="block font-display text-[15px] font-bold uppercase leading-none tracking-tight">
-                {hobby.titulo}
-              </span>
-              <span className="mt-1 block text-[11px] leading-snug text-[#1E2A44]/70">{hobby.descripcion}</span>
-            </div>
-          </li>
-        ))}
-      </ul>
-
-      <p className="mt-auto pt-4 font-mono text-[9px] uppercase leading-relaxed tracking-[0.16em] text-[#1E2A44]/45">
-        Todo eso también me alimenta en lo que diseño ↗
-      </p>
-    </Hoja>
-  );
-}
-
-function PaginaHobbiesFiguritas() {
-  return (
-    <Hoja lado="der" folio="04">
-      <Encabezado
-        eyebrow="04 · Fuera de la pantalla"
-        titulo="Figuritas"
-        bajada="Cuatro cosas que me acompañan cuando cierro la computadora."
-      />
-
-      <div
-        className="mt-3 grid min-h-0 w-full flex-1 grid-cols-2 gap-2.5"
-        style={{ gridTemplateRows: "repeat(2, minmax(0, 1fr))" }}
-      >
+      <div className="mt-1.5 grid min-h-0 flex-1 grid-cols-4 gap-2">
         {HOBBIES.map((hobby) => (
           <Figurita
             key={hobby.numero}
             compacta
-            destacada
             numero={hobby.numero}
             titulo={hobby.titulo}
             descripcion={hobby.descripcion}
             stats={[hobby.stat]}
-            icono={hobby.icono}
             imagen={hobby.imagen}
+            formaFija
           />
         ))}
       </div>
@@ -434,13 +354,13 @@ function PaginaHobbiesFiguritas() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 05 · EXPERIENCIA  y  06 · EDUCACIÓN :                                */
+/* 03 · EXPERIENCIA  |  04 · EDUCACIÓN                                 */
 /* ------------------------------------------------------------------ */
 
 function PaginaExperiencia() {
   return (
-    <Hoja lado="izq" folio="05">
-      <Encabezado eyebrow="05 · Trayectoria" titulo="Experiencia" />
+    <Hoja lado="izq" folio="03">
+      <Encabezado eyebrow="03 · Trayectoria" titulo="Experiencia" />
 
       <ol className="mt-4 flex min-h-0 flex-1 flex-col justify-between">
         {EXPERIENCIAS.map((item) => (
@@ -452,11 +372,11 @@ function PaginaExperiencia() {
               <h3 className="truncate font-display text-[16px] font-black uppercase leading-tight tracking-tight">
                 {item.company}
               </h3>
-              <p className="line-clamp-2 font-mono text-[9px] uppercase leading-tight tracking-[0.1em] text-[#1E2A44]/85">
+              <p className="line-clamp-1 font-mono text-[9px] uppercase tracking-[0.1em] text-[#1E2A44]/55">
                 {item.role}
                 {item.location ? ` · ${item.location}` : ""}
               </p>
-              <p className="mt-0.5 line-clamp-2 text-[11px] font-light leading-snug text-[#1E2A44]/85">
+              <p className="mt-0.5 line-clamp-2 text-[11px] font-light leading-snug text-[#1E2A44]/75">
                 {item.achievements[0]}
               </p>
             </div>
@@ -467,19 +387,18 @@ function PaginaExperiencia() {
   );
 }
 
+/* Logo de una institución: si no hay imagen, un birrete. */
 function LogoInstitucion({ logo, destacado = false }: { logo?: string; destacado?: boolean }) {
   return (
     <span
-      className={`flex h-14 w-[74px] shrink-0 items-center justify-center overflow-hidden rounded-xl ${
-        destacado ? "bg-white px-1.5" : "bg-transparent"
+      className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
+        destacado ? "bg-[#FF704A] text-[#1E2A44]" : "bg-[#F2EFE7] text-[#FF704A]"
       }`}
     >
       {logo ? (
-        <img src={logo} alt="" className="max-h-full max-w-full object-contain" />
+        <img src={logo} alt="" className="h-full w-full object-contain p-1.5" />
       ) : (
-        <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${destacado ? "text-[#1E2A44]" : "text-[#FF704A]"}`}>
-          <GraduationCap size={22} strokeWidth={1.6} />
-        </span>
+        <GraduationCap size={20} strokeWidth={1.6} />
       )}
     </span>
   );
@@ -487,10 +406,10 @@ function LogoInstitucion({ logo, destacado = false }: { logo?: string; destacado
 
 function PaginaEducacion() {
   return (
-    <Hoja lado="der" folio="06">
-      <Encabezado eyebrow="06 · Formación" titulo="Educación" bajada="Dónde aprendí lo que aplico en cada proyecto." />
+    <Hoja lado="der" folio="04">
+      <Encabezado eyebrow="04 · Formación" titulo="Educación" bajada="Dónde aprendí lo que aplico en cada proyecto." />
 
-      {/* Línea de tiempo: secundario + universidad + lo que viene */}
+      {/* Línea de tiempo: secundario → universidad → lo que viene */}
       <ol className="relative mt-5 flex min-h-0 flex-1 flex-col gap-3">
         {EDUCACION.map((item) => (
           <li
@@ -513,7 +432,7 @@ function PaginaEducacion() {
                 {item.institucion}
               </p>
               {item.detalle && (
-                <p className={`mt-1 text-[11px] leading-snug ${item.enCurso ? "text-[#F2EFE7]/85" : "text-[#1E2A44]/80"}`}>
+                <p className={`mt-1 line-clamp-2 text-[11px] leading-snug ${item.enCurso ? "text-[#F2EFE7]/85" : "text-[#1E2A44]/75"}`}>
                   {item.detalle}
                 </p>
               )}
@@ -521,11 +440,11 @@ function PaginaEducacion() {
           </li>
         ))}
 
-        {/* Figurita vacía para futuros */}
+        {/* Figurita vacía para cursos, carreras o posgrados futuros */}
         <li className="flex items-center gap-3 rounded-2xl border-2 border-dashed border-[#1E2A44]/25 p-3.5">
-          <span className="flex h-14 w-[74px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#1E2A44]/25 text-[#1E2A44]/35">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[#1E2A44]/25 text-[#1E2A44]/35">
             {PROXIMA_FORMACION.logo ? (
-              <img src={PROXIMA_FORMACION.logo} alt="Universidad Maimónides" className="max-h-full max-w-full object-contain opacity-60" />
+              <img src={PROXIMA_FORMACION.logo} alt="Universidad Maimónides" className="h-full w-full object-contain p-1.5 opacity-60" />
             ) : (
               <Cruz className="h-5 w-5" />
             )}
@@ -544,7 +463,7 @@ function PaginaEducacion() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 07–14 · INTRO DE SECCIÓN (izquierda) + FIGURITAS (derecha):                    */
+/* 05–12 · INTRO DE SECCIÓN (izq) + FIGURITAS (der)                    */
 /* ------------------------------------------------------------------ */
 
 function PaginaIntro({ seccion, folio }: { seccion: AlbumSection; folio: string }) {
@@ -561,43 +480,51 @@ function PaginaIntro({ seccion, folio }: { seccion: AlbumSection; folio: string 
         </span>
       </div>
 
-      
-      <div className="relative mt-4 shrink-0">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -left-2 top-0 select-none whitespace-nowrap font-display text-[200px] font-black leading-none tracking-[-0.07em] text-[#FF704A]"
-        >
+      <div className="mt-3 flex shrink-0 items-end gap-3">
+        <span className="font-display text-[120px] font-black leading-[0.78] tracking-[-0.06em] text-[#FF704A]">
           {seccion.indice}
         </span>
-        <div aria-hidden="true" className="h-[184px]" />
-        <h2 className="relative z-10 max-w-[330px] font-display text-[52px] font-black uppercase leading-[0.84] tracking-[-0.035em]">
+        <h2 className="pb-1 font-display text-[44px] font-black uppercase leading-[0.88] tracking-[-0.03em]">
           {seccion.titulo}
         </h2>
       </div>
 
-      <p className="mt-5 max-w-[36ch] shrink-0 text-[14px] font-light leading-snug text-[#1E2A44]/70">{seccion.bajada}</p>
+      <p className="mt-3 max-w-[38ch] shrink-0 text-[14px] font-light leading-snug text-[#1E2A44]/70">{seccion.bajada}</p>
 
-      <ul className="mt-4 flex shrink-0 flex-wrap gap-x-3 gap-y-1">
+      {/* Portada más chica: deja lugar para el índice de la sección */}
+      <div className="relative mt-4 h-[200px] shrink-0">
+        <div className="absolute inset-0 flex items-center justify-center">
+          <img
+            src={seccion.portada}
+            alt={`Portada de ${seccion.titulo}`}
+            className="block h-auto max-h-full w-auto max-w-full -rotate-2 rounded-xl border-[5px] border-white object-contain shadow-[0_12px_26px_rgba(30,42,68,0.2)]"
+          />
+        </div>
+      </div>
+
+      <ul className="mt-5 flex shrink-0 flex-col border-t border-[#1E2A44]/15">
         {seccion.enfoques.map((enfoque) => (
           <li
             key={enfoque}
-            className="flex items-center gap-1.5 font-mono text-[9.5px] uppercase tracking-[0.14em] text-[#1E2A44]/60"
+            className="flex items-center gap-3 border-b border-[#1E2A44]/15 py-1.5 font-display text-[13px] font-bold uppercase tracking-tight"
           >
-            <span className="text-[#FF704A]">+</span>
+            <Cruz className="h-3 w-3 shrink-0 text-[#FF704A]" />
             {enfoque}
           </li>
         ))}
       </ul>
 
-      {/* Qué figuritas trae la sección. */}
-      <div className="mt-auto shrink-0 border-t border-[#1E2A44]/15 pt-3">
+      {/* Qué figuritas trae la sección */}
+      <div className="mt-auto pt-4">
         <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#1E2A44]/50">En esta sección</span>
-        <ul className="mt-1.5 flex flex-col">
+        <ul className="mt-1.5 flex flex-wrap gap-1.5">
           {seccion.figures.map((figura) => (
-            <li key={figura.numero} className="flex items-center gap-2.5 border-b border-[#1E2A44]/10 py-1.5">
-              <span className="w-6 shrink-0 font-mono text-[10px] font-bold text-[#FF704A]">{figura.numero}</span>
-              <span className="truncate font-display text-[13px] font-bold uppercase tracking-tight">{figura.titulo}</span>
-              <ArrowUpRight size={12} className="ml-auto shrink-0 text-[#1E2A44]/30" />
+            <li
+              key={figura.numero}
+              className="flex items-center gap-1.5 rounded-full border border-[#1E2A44]/15 bg-white px-2.5 py-1 text-[11px] font-medium"
+            >
+              <span className="font-mono text-[9px] font-bold text-[#FF704A]">#{figura.numero}</span>
+              {figura.titulo}
             </li>
           ))}
         </ul>
@@ -615,19 +542,6 @@ function SlotVacio() {
   );
 }
 
-
-function fichaDeProyecto(figura: AlbumFigure) {
-  const detalle = obtenerProyecto(figura.slug);
-  if (!detalle) return { stats: figura.stats.slice(0, 4), tags: [] as string[] };
-
-  const stats = [
-    ...(detalle.year ? [{ label: "Año", value: detalle.year }] : []),
-    ...(detalle.client ? [{ label: "Cliente", value: detalle.client }] : []),
-  ];
-
-  return { stats, tags: [] as string[] };
-}
-
 function PaginaFiguritas({
   seccion,
   folio,
@@ -638,6 +552,8 @@ function PaginaFiguritas({
   abrirProyecto: AbrirProyecto;
 }) {
   const figuras = seccion.figures;
+  // Siempre una grilla de 2 columnas (2 x 2, o 2 x 3 si hay más de 4):
+  // los lugares libres quedan como figuritas "Próximamente".
   const celdas = figuras.length <= 4 ? 4 : 6;
   const vacios = celdas - Math.min(figuras.length, celdas);
 
@@ -653,20 +569,9 @@ function PaginaFiguritas({
         className="mt-5 grid min-h-0 w-full flex-1 grid-cols-2 gap-3"
         style={{ gridTemplateRows: `repeat(${celdas / 2}, minmax(0, 1fr))` }}
       >
-        {figuras.slice(0, celdas).map((figura) => {
-          const { stats, tags } = fichaDeProyecto(figura);
-          return (
-            <Figurita
-              key={figura.numero}
-              compacta
-              soloFicha
-              {...figura}
-              stats={stats}
-              tags={tags}
-              onVerProyecto={abrirProyecto}
-            />
-          );
-        })}
+        {figuras.slice(0, celdas).map((figura) => (
+          <Figurita key={figura.numero} compacta {...figura} onVerProyecto={abrirProyecto} />
+        ))}
         {Array.from({ length: vacios }, (_, i) => (
           <SlotVacio key={i} />
         ))}
@@ -676,57 +581,22 @@ function PaginaFiguritas({
 }
 
 /* ------------------------------------------------------------------ */
-/* 15 · 16 · FRONTEND:                                                  */
+/* 13 · 14 · FRONTEND                                                  */
 /* ------------------------------------------------------------------ */
 
 const PRINCIPIOS = ["Componentes reutilizables", "Performance y carga liviana", "Accesibilidad desde el boceto"];
 
-/* Contador de GitHub. */
-function Contador({ valor }: { valor: number }) {
-  const [visible, setVisible] = useState(0);
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setVisible(valor);
-      return;
-    }
-
-    let frame = 0;
-    const inicio = performance.now();
-    const duracion = 900;
-
-    const paso = (ahora: number) => {
-      const progreso = Math.min(1, (ahora - inicio) / duracion);
-      setVisible(Math.round(valor * (1 - Math.pow(1 - progreso, 3))));
-      if (progreso < 1) frame = requestAnimationFrame(paso);
-    };
-
-    frame = requestAnimationFrame(paso);
-    return () => cancelAnimationFrame(frame);
-  }, [valor]);
-
-  return <>{String(visible).padStart(2, "0")}</>;
-}
-
 function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
+  // HTML siempre aparece: es la base de todos los proyectos web.
   const lenguajes = github ? ["HTML", ...github.lenguajes.filter((l) => l !== "HTML")].slice(0, 6) : [];
-  const [replay, setReplay] = useState(0);
 
   return (
-    <Hoja lado="izq" folio="15">
+    <Hoja lado="izq" folio="13">
       <div className="flex shrink-0 items-start justify-between">
         <span className="flex items-center gap-2 font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#FF704A]">
           <Cruz className="h-2.5 w-2.5" /> Sección 05
         </span>
-        <span
-          title="Frontend"
-          className="codigo-icono relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#1E2A44] font-mono text-[12px] font-bold leading-none text-[#FF704A] shadow-md shadow-[#1E2A44]/25"
-        >
-          <span aria-hidden="true" className="codigo-halo pointer-events-none absolute inset-0 rounded-xl" />
-          <span aria-hidden="true">
-            &lt;<span className="codigo-barra">/</span>&gt;
-          </span>
-        </span>
+        <Code2 size={22} className="text-[#FF704A]" />
       </div>
 
       <div className="mt-3 flex shrink-0 items-end gap-3">
@@ -735,7 +605,7 @@ function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
       </div>
 
       <p className="mt-3 max-w-[38ch] text-[14px] font-light leading-snug text-[#1E2A44]/70">
-        Del diseño al navegador: interfaces reales, componentes reutilizables y estilos dinámicos.
+        Del diseño al navegador: interfaces reales, componentes reutilizables y deploy en Vercel.
       </p>
 
       <ul className="mt-4 flex flex-wrap gap-1.5">
@@ -756,64 +626,30 @@ function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
         ))}
       </ul>
 
-      {/* Datos de la API de GitHub */}
-      <div className="github-panel group/github relative mt-auto overflow-hidden rounded-2xl bg-[#1E2A44] p-4 text-[#F2EFE7] transition-shadow duration-300 hover:shadow-[0_16px_36px_rgba(30,42,68,0.4)]">
-        <div className="relative flex items-center justify-between gap-2">
-          <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#FF704A]">
-            + Desde la API de GitHub
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.12em] text-[#F2EFE7]/55">
-            <span className="github-sync h-1.5 w-9 overflow-hidden rounded-full bg-white/10">
-              <span className="github-sync-barra block h-full w-1/2 rounded-full bg-[#4ADE80]/80" />
-            </span>
-            sync
-          </span>
-        </div>
+      {/* Datos de la API de GitHub (todos los repos públicos, sin forks) */}
+      <div className="mt-auto rounded-2xl bg-[#1E2A44] p-4 text-[#F2EFE7]">
+        <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#FF704A]">
+          + Desde la API de GitHub
+        </span>
         {github ? (
           <>
-            <dl
-              className="relative mt-3 grid grid-cols-3 gap-2"
-              onMouseEnter={() => setReplay((n) => n + 1)}
-            >
-              <div>
-                <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">Repos</dt>
-                <dd className="origin-left font-display text-[22px] font-black leading-tight tabular-nums transition-transform duration-300 hover:scale-105">
-                  <Contador key={`repos-${replay}`} valor={github.totalRepos} />
-                </dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">Con deploy</dt>
-                <dd className="origin-left font-display text-[22px] font-black leading-tight tabular-nums transition-transform duration-300 hover:scale-105">
-                  <Contador key={`deploy-${replay}`} valor={github.conDeploy} />
-                </dd>
-              </div>
-              <div>
-                <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">Último push</dt>
-                <dd className="pt-1 font-display text-[12px] font-black leading-tight tabular-nums">
-                  {github.ultimoPush ? formatearFecha(github.ultimoPush) : "—"}
-                </dd>
-              </div>
+            <dl className="mt-3 grid grid-cols-3 gap-2">
+              {[
+                { label: "Repos públicos", valor: String(github.totalRepos).padStart(2, "0") },
+                { label: "Con deploy", valor: String(github.conDeploy).padStart(2, "0") },
+                { label: "Último push", valor: github.ultimoPush ? formatearFecha(github.ultimoPush) : "—" },
+              ].map((dato) => (
+                <div key={dato.label}>
+                  <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">{dato.label}</dt>
+                  <dd className="font-display text-[22px] font-black capitalize leading-tight">{dato.valor}</dd>
+                </div>
+              ))}
             </dl>
-
-            <div className="relative mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.07] px-2 py-1.5 transition-colors duration-300 hover:border-[#4ADE80]/35 hover:bg-white/[0.11]">
-              <span className="relative flex h-2 w-2 shrink-0">
-                <span className="github-pulso absolute inline-flex h-full w-full rounded-full bg-[#4ADE80]" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4ADE80] shadow-[0_0_7px_rgba(74,222,128,0.85)]" />
-              </span>
-              <span className="font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-[#F2EFE7]/85">
-                Deploy en vivo · Vercel
-              </span>
-              <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.12em] text-[#F2EFE7]/55">
-                Astro + islas React
-              </span>
-            </div>
-
-            <ul className="relative mt-3 flex flex-wrap gap-1.5">
-              {lenguajes.map((lenguaje, i) => (
+            <ul className="mt-3 flex flex-wrap gap-1.5">
+              {lenguajes.map((lenguaje) => (
                 <li
                   key={lenguaje}
-                  style={{ animationDelay: `${120 + i * 70}ms` }}
-                  className="github-tag rounded-full bg-white/10 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FF704A] hover:text-[#1E2A44] hover:shadow-[0_4px_10px_rgba(255,112,74,0.35)]"
+                  className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.12em]"
                 >
                   {lenguaje}
                 </li>
@@ -821,25 +657,22 @@ function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
             </ul>
           </>
         ) : (
-          <p className="relative mt-2 text-[12px] text-[#F2EFE7]/75">
-            No se pudieron cargar los datos de GitHub en este build.
-          </p>
+          <p className="mt-2 text-[12px] text-[#F2EFE7]/75">No se pudieron cargar los datos de GitHub en este build.</p>
         )}
         <a
           href={`https://github.com/${GITHUB_USER}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="group relative mt-3 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FF704A] hover:text-[#F2EFE7]"
+          className="mt-3 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FF704A] hover:text-[#F2EFE7]"
         >
-          github.com/{GITHUB_USER}
-          <ArrowUpRight size={13} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+          github.com/{GITHUB_USER} <ArrowUpRight size={13} />
         </a>
       </div>
     </Hoja>
   );
 }
 
-/* Portada de proyecto frontend: */
+/* Portada de un proyecto frontend: logo completo (object-contain), logo dibujado o número. */
 function PortadaFrontend({ proyecto, numero }: { proyecto: FrontendProject; numero: number }) {
   if (proyecto.logoInteractivo) {
     return (
@@ -867,15 +700,18 @@ function PortadaFrontend({ proyecto, numero }: { proyecto: FrontendProject; nume
 }
 
 function PaginaFrontendProyectos({ repos, abrirProyecto }: { repos: RepoData[]; abrirProyecto: AbrirProyecto }) {
+  // Se reservan 5 lugares: los que sobran quedan como "Próximamente".
   const vacios = Math.max(0, 5 - FRONTEND_PROJECTS.length);
 
   return (
-    <Hoja lado="der" folio="16">
-      <Encabezado eyebrow="16 · Frontend" titulo="Proyectos" />
+    <Hoja lado="der" folio="14">
+      <Encabezado eyebrow="14 · Frontend" titulo="Proyectos" />
 
       <ol className="mt-4 flex min-h-0 flex-1 flex-col gap-2">
         {FRONTEND_PROJECTS.map((proyecto, i) => {
+          // Se combinan los datos locales con los de GitHub: el "homepage" del repo es el link de Vercel.
           const repo = repos.find((r) => r.name === proyecto.repo);
+          const vercel = repo?.homepage || proyecto.vercelUrl;
           const resumen = proyecto.summary || repo?.description || "";
 
           return (
@@ -898,7 +734,25 @@ function PaginaFrontendProyectos({ repos, abrirProyecto }: { repos: RepoData[]; 
                   ))}
                 </ul>
 
-                <div className="mt-1 flex items-center font-mono text-[9px] font-bold uppercase tracking-[0.14em]">
+                <div className="mt-1 flex items-center gap-3 font-mono text-[9px] font-bold uppercase tracking-[0.14em]">
+                  {vercel && (
+                    <a
+                      href={vercel}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 text-[#FF704A] hover:text-[#1E2A44]"
+                    >
+                      Vercel <ArrowUpRight size={11} />
+                    </a>
+                  )}
+                  <a
+                    href={repo?.html_url ?? proyecto.githubUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 text-[#1E2A44]/65 hover:text-[#FF704A]"
+                  >
+                    Código <ArrowUpRight size={11} />
+                  </a>
                   <button
                     type="button"
                     onClick={() => abrirProyecto(proyecto.slug)}
@@ -922,10 +776,10 @@ function PaginaFrontendProyectos({ repos, abrirProyecto }: { repos: RepoData[]; 
 }
 
 /* ------------------------------------------------------------------ */
-/* 15 · CONTRATAPA:                                                     */
+/* 15 · CONTRATAPA                                                     */
 /* ------------------------------------------------------------------ */
 
-/* Código de barras decorativo: */
+/* Código de barras decorativo, como el de cualquier álbum de figuritas. */
 const BARRAS = [2, 1, 3, 1, 1, 2, 1, 3, 2, 1, 1, 3, 1, 2, 2, 1, 3, 1, 1, 2, 1, 1, 3, 2, 1, 2];
 
 function PaginaContratapa() {
@@ -937,7 +791,7 @@ function PaginaContratapa() {
           <Cruz className="absolute left-7 top-7 h-3.5 w-3.5 text-[#1E2A44]/60" />
           <Cruz className="absolute right-7 top-7 h-3.5 w-3.5 text-[#1E2A44]/60" />
 
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em]">17 · Contacto</span>
+          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.22em]">15 · Contacto</span>
           <h2 className="mt-3 font-display text-[70px] font-black uppercase leading-[0.82] tracking-[-0.04em]">
             ¿Hacemos
             <br />
@@ -947,7 +801,7 @@ function PaginaContratapa() {
           </h2>
 
           <p className="mt-4 max-w-[30ch] text-[15px] font-light leading-snug">
-            Contactate y lo vemos: diseño, video, redes o código.
+            Escribime y lo vemos: diseño, video, redes o código.
           </p>
 
           <ul className="mt-6 flex flex-col overflow-hidden rounded-2xl bg-[#F2EFE7]">
@@ -957,10 +811,6 @@ function PaginaContratapa() {
                   href={contacto.href}
                   target={contacto.href.startsWith("mailto:") ? undefined : "_blank"}
                   rel="noopener noreferrer"
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  onTouchStart={(e) => e.stopPropagation()}
-                  onClick={(e) => e.stopPropagation()}
                   className="group flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-[#1E2A44] hover:text-[#F2EFE7]"
                 >
                   <span className="min-w-0 flex-1">
@@ -983,7 +833,7 @@ function PaginaContratapa() {
             <div>
               <span className="block font-display text-[15px] font-black uppercase">{PERFIL.nombre}</span>
               <span className="block font-mono text-[9px] uppercase tracking-[0.18em] text-[#1E2A44]/70">
-                {PERFIL.ubicacion} · 19-11-2026
+                {PERFIL.ubicacion} · Álbum 2026
               </span>
             </div>
             <div aria-hidden="true" className="flex flex-col items-center rounded-md bg-[#F2EFE7] px-2.5 pb-1 pt-2">
@@ -1003,7 +853,7 @@ function PaginaContratapa() {
 }
 
 /* ------------------------------------------------------------------ */
-/* LIBRO:                                                               */
+/* LIBRO                                                               */
 /* ------------------------------------------------------------------ */
 
 interface FlipBookRef {
@@ -1011,7 +861,81 @@ interface FlipBookRef {
     flipNext: () => void;
     flipPrev: () => void;
     flip: (pagina: number) => void;
+    update: () => void;
   } | null;
+}
+
+/* ------------------------------------------------------------------ */
+/* ESCALA RESPONSIVE DEL LIBRO                                         */
+/* El spread (dos páginas) mide 1000 x 700: se calcula el rectángulo   */
+/* más grande con esa proporción que entra en la pantalla, dejando     */
+/* solo el aire justo para las flechas, la barra de zoom y el folio.   */
+/* ------------------------------------------------------------------ */
+
+const PROPORCION_SPREAD = (BASE_W * 2) / BASE_H; // 1000 / 700
+
+interface Medidas {
+  /* tamaño útil de la pantalla (el escenario) */
+  escenarioW: number;
+  escenarioH: number;
+  /* tamaño del libro abierto (spread) */
+  libroW: number;
+  libroH: number;
+}
+
+function calcularMedidas(escenarioW: number, escenarioH: number): Medidas {
+  // Margen lateral: en celulares casi nada; en tablet/desktop, el lugar de las flechas laterales.
+  const margenX = escenarioW >= 1024 ? 112 : escenarioW >= 768 ? 84 : 10;
+  // Margen vertical (arriba y abajo iguales para que quede centrado): barra de zoom y folio.
+  const margenY = escenarioH < 500 ? 40 : 52;
+
+  const dispW = Math.max(0, escenarioW - margenX * 2);
+  const dispH = Math.max(0, escenarioH - margenY * 2);
+
+  // Se toma el lado que limita: así nunca se deforma ni se corta.
+  const libroW = Math.floor(Math.min(dispW, dispH * PROPORCION_SPREAD));
+  const libroH = Math.floor(libroW / PROPORCION_SPREAD);
+
+  return { escenarioW, escenarioH, libroW, libroH };
+}
+
+/* ------------------------------------------------------------------ */
+/* ZOOM                                                                */
+/* ------------------------------------------------------------------ */
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 3;
+const ZOOM_PASO = 0.25;
+const MARGEN_PAN = 24;
+
+interface Vista {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+const VISTA_INICIAL: Vista = { zoom: 1, x: 0, y: 0 };
+
+/* Limita el desplazamiento para que el libro ampliado nunca se pierda de vista. */
+function limitarVista(vista: Vista, medidas: Medidas): Vista {
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, vista.zoom));
+  if (zoom <= ZOOM_MIN) return VISTA_INICIAL;
+  const sobraX = medidas.libroW * zoom - medidas.escenarioW;
+  const sobraY = medidas.libroH * zoom - medidas.escenarioH;
+  const maxX = sobraX > 0 ? sobraX / 2 + MARGEN_PAN : 0;
+  const maxY = sobraY > 0 ? sobraY / 2 + MARGEN_PAN : 0;
+  return {
+    zoom,
+    x: Math.min(maxX, Math.max(-maxX, vista.x)),
+    y: Math.min(maxY, Math.max(-maxY, vista.y)),
+  };
+}
+
+/* Cambia el zoom dejando fijo el punto (px, py), medido desde el centro del libro. */
+function zoomEnPunto(vista: Vista, nuevoZoom: number, px: number, py: number): Vista {
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, nuevoZoom));
+  const k = zoom / vista.zoom;
+  return { zoom, x: px - (px - vista.x) * k, y: py - (py - vista.y) * k };
 }
 
 function etiquetaPagina(pagina: number, total: number) {
@@ -1025,35 +949,225 @@ export default function LibroInteractivo({ repos, github }: Props) {
   const libro = useRef<FlipBookRef | null>(null);
   const [pagina, setPagina] = useState(0);
   const [slugAbierto, setSlugAbierto] = useState<string | null>(null);
-  const total = 18;
+  const total = 16;
 
-  const anterior = () => libro.current?.pageFlip()?.flipPrev();
-  const siguiente = () => libro.current?.pageFlip()?.flipNext();
-  const irA = (destino: number) => libro.current?.pageFlip()?.flip(destino);
+  /* --- Escala responsive --- */
+  const escenario = useRef<HTMLDivElement>(null);
+  const caja = useRef<HTMLDivElement>(null);
+  const [medidas, setMedidas] = useState<Medidas>(() => calcularMedidas(window.innerWidth, window.innerHeight));
+
+  useEffect(() => {
+    const el = escenario.current;
+    if (!el) return;
+    const medir = () => {
+      if (el.clientWidth === 0 || el.clientHeight === 0) return;
+      setMedidas(calcularMedidas(el.clientWidth, el.clientHeight));
+    };
+    medir();
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    window.addEventListener("resize", medir);
+    window.addEventListener("orientationchange", medir);
+    return () => {
+      observador.disconnect();
+      window.removeEventListener("resize", medir);
+      window.removeEventListener("orientationchange", medir);
+    };
+  }, []);
+
+  // react-pageflip mide su contenedor en el "resize" de la ventana, que puede llegar antes
+  // de que React aplique el tamaño nuevo: se le pide que vuelva a medir con la caja ya actualizada.
+  useEffect(() => {
+    libro.current?.pageFlip()?.update();
+  }, [medidas.libroW, medidas.libroH]);
+
+  /* --- Zoom --- */
+  const [vista, setVistaCruda] = useState<Vista>(VISTA_INICIAL);
+  const [arrastrando, setArrastrando] = useState(false);
+  const medidasRef = useRef(medidas);
+  medidasRef.current = medidas;
+  const vistaRef = useRef(vista);
+  vistaRef.current = vista;
+
+  const setVista = useCallback((siguienteVista: Vista | ((v: Vista) => Vista)) => {
+    setVistaCruda((v) => {
+      const nueva = typeof siguienteVista === "function" ? siguienteVista(v) : siguienteVista;
+      return limitarVista(nueva, medidasRef.current);
+    });
+  }, []);
+
+  const resetZoom = useCallback(() => setVistaCruda(VISTA_INICIAL), []);
+  const acercar = () => setVista((v) => zoomEnPunto(v, v.zoom + ZOOM_PASO, 0, 0));
+  const alejar = () => setVista((v) => zoomEnPunto(v, v.zoom - ZOOM_PASO, 0, 0));
+  const ampliado = vista.zoom > ZOOM_MIN;
+
+  // Si cambia el tamaño de la pantalla, se re-encuadra el desplazamiento.
+  useEffect(() => {
+    setVista((v) => v);
+  }, [medidas, setVista]);
+
+  /* Punto de la pantalla expresado desde el centro del libro (origen del zoom). */
+  const desdeCentro = (clientX: number, clientY: number) => {
+    const rect = caja.current?.getBoundingClientRect();
+    if (!rect) return { x: 0, y: 0 };
+    return { x: clientX - (rect.left + rect.width / 2), y: clientY - (rect.top + rect.height / 2) };
+  };
+
+  // Al cambiar de página el zoom vuelve a 100%.
+  const anterior = () => {
+    resetZoom();
+    libro.current?.pageFlip()?.flipPrev();
+  };
+  const siguiente = () => {
+    resetZoom();
+    libro.current?.pageFlip()?.flipNext();
+  };
+  const irA = (destino: number) => {
+    resetZoom();
+    libro.current?.pageFlip()?.flip(destino);
+  };
 
   const proyectoAbierto = slugAbierto ? obtenerProyecto(slugAbierto) : null;
 
+  // Flechas del teclado: solo cuando no hay un modal abierto.
   useEffect(() => {
     if (slugAbierto) return;
     const alPresionar = (e: KeyboardEvent) => {
       if (e.key === "ArrowRight") siguiente();
       if (e.key === "ArrowLeft") anterior();
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "+" || e.key === "=") acercar();
+      if (e.key === "-" || e.key === "_") alejar();
+      if (e.key === "0") resetZoom();
     };
     window.addEventListener("keydown", alPresionar);
     return () => window.removeEventListener("keydown", alPresionar);
   }, [slugAbierto]);
 
+  // Rueda del mouse: Ctrl/⌘ + rueda (o pellizco en trackpad) hace zoom en el puntero;
+  // con el libro ampliado, la rueda sola lo desplaza. Sin zoom, la rueda no hace nada nuevo.
+  useEffect(() => {
+    const el = escenario.current;
+    if (!el || slugAbierto) return;
+    const alGirar = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const p = desdeCentro(e.clientX, e.clientY);
+        const factor = Math.exp(-e.deltaY * 0.0025);
+        setVista((v) => zoomEnPunto(v, v.zoom * factor, p.x, p.y));
+      } else if (vistaRef.current.zoom > ZOOM_MIN) {
+        e.preventDefault();
+        setVista((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+      }
+    };
+    el.addEventListener("wheel", alGirar, { passive: false });
+    return () => el.removeEventListener("wheel", alGirar);
+  }, [slugAbierto, setVista]);
+
+  /* --- Capa de desplazamiento (solo con zoom > 100%) ---
+   * Mientras el libro está ampliado, una capa transparente toma el mouse y el touch:
+   * arrastrar mueve la vista, pellizcar ajusta el zoom y un toque simple se reenvía
+   * al elemento de abajo (figuritas, links, botones siguen funcionando).
+   * Así el plegado de página de react-pageflip no se dispara con el libro escalado. */
+  const capa = useRef<HTMLDivElement>(null);
+  const punteros = useRef(new Map<number, { x: number; y: number }>());
+  const gesto = useRef({ movido: 0, pellizco: 0 });
+
+  useEffect(() => {
+    const el = capa.current;
+    if (!el) return;
+    // Que react-pageflip (escucha en window) no vea estos eventos y no dibuje esquinas.
+    const cortar = (e: Event) => e.stopPropagation();
+    const tipos = ["mousedown", "mousemove", "mouseup", "touchstart", "touchmove", "touchend"];
+    for (const tipo of tipos) el.addEventListener(tipo, cortar);
+    return () => {
+      for (const tipo of tipos) el.removeEventListener(tipo, cortar);
+    };
+  }, [ampliado]);
+
+  const distancia = () => {
+    const [a, b] = [...punteros.current.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  const alBajarPuntero = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    punteros.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (punteros.current.size === 1) gesto.current = { movido: 0, pellizco: 0 };
+    if (punteros.current.size === 2) gesto.current.pellizco = distancia();
+    setArrastrando(true);
+  };
+
+  const alMoverPuntero = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const previo = punteros.current.get(e.pointerId);
+    if (!previo) return;
+    const actual = { x: e.clientX, y: e.clientY };
+    punteros.current.set(e.pointerId, actual);
+
+    if (punteros.current.size >= 2) {
+      // Pellizco: zoom anclado en el punto medio de los dos dedos.
+      const d = distancia();
+      const [a, b] = [...punteros.current.values()];
+      const medio = desdeCentro((a.x + b.x) / 2, (a.y + b.y) / 2);
+      if (gesto.current.pellizco > 0) {
+        const factor = d / gesto.current.pellizco;
+        setVista((v) => zoomEnPunto(v, v.zoom * factor, medio.x, medio.y));
+      }
+      gesto.current.pellizco = d;
+      gesto.current.movido += 100;
+      return;
+    }
+
+    const dx = actual.x - previo.x;
+    const dy = actual.y - previo.y;
+    gesto.current.movido += Math.abs(dx) + Math.abs(dy);
+    setVista((v) => ({ ...v, x: v.x + dx, y: v.y + dy }));
+  };
+
+  const alSoltarPuntero = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!punteros.current.has(e.pointerId)) return;
+    punteros.current.delete(e.pointerId);
+    if (punteros.current.size === 1) gesto.current.pellizco = 0;
+    if (punteros.current.size > 0) return;
+    setArrastrando(false);
+
+    // Toque sin arrastre: se reenvía el clic al contenido que está debajo de la capa.
+    if (e.type === "pointerup" && gesto.current.movido < 6 && capa.current) {
+      capa.current.style.pointerEvents = "none";
+      const destino = document.elementFromPoint(e.clientX, e.clientY);
+      capa.current.style.pointerEvents = "";
+      if (destino && caja.current?.contains(destino)) {
+        destino.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true, view: window, clientX: e.clientX, clientY: e.clientY }),
+        );
+      }
+    }
+  };
+
+  const estiloZoom: CSSProperties = ampliado
+    ? {
+        transform: `translate3d(${vista.x}px, ${vista.y}px, 0) scale(${vista.zoom})`,
+        transformOrigin: "center center",
+        transition: arrastrando ? "none" : "transform 220ms ease-out",
+      }
+    : { transition: "transform 220ms ease-out" };
+
+  // Con el libro cerrado, la tapa queda centrada en pantalla.
   const desplazamiento = pagina === 0 ? "-translate-x-1/4" : pagina >= total - 1 ? "translate-x-1/4" : "translate-x-0";
   const enSpread = pagina > 0 && pagina < total - 1;
   const botonLateral =
     "absolute top-1/2 z-50 hidden -translate-y-1/2 rounded-full border border-white/20 p-3.5 text-[#F2EFE7] transition-colors hover:border-[#FF704A] hover:bg-[#FF704A] hover:text-[#1E2A44] disabled:pointer-events-none disabled:opacity-0 md:block";
 
   return (
-    <div className="relative flex h-screen w-screen flex-col items-center justify-center overflow-hidden bg-[#1E2A44]">
+    <div
+      ref={escenario}
+      className="relative flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#1E2A44]"
+      style={{ height: "100dvh" }}
+    >
       <Cruz className="pointer-events-none absolute left-6 top-6 h-4 w-4 text-white/25" />
       <Cruz className="pointer-events-none absolute bottom-6 right-6 h-4 w-4 text-white/25" />
 
-      {/* Flechas laterales: */}
+      {/* Flechas laterales, pegadas a los bordes de la pantalla y lejos del álbum */}
       <button type="button" onClick={anterior} disabled={pagina === 0} aria-label="Página anterior" className={`${botonLateral} left-4 lg:left-8`}>
         <ChevronLeft size={24} />
       </button>
@@ -1061,15 +1175,13 @@ export default function LibroInteractivo({ repos, github }: Props) {
         <ChevronRight size={24} />
       </button>
 
-      {/* CAJA SEGURA DEL LIBRO: */}
-      <div className="relative z-10 flex h-[80vh] w-[90vw] items-center justify-center md:w-[82vw]">
-        <div
-          className="relative w-full"
-          style={{
-            maxWidth: "min(1000px, calc(80vh * (1000 / 700)))",
-            aspectRatio: "1000 / 700",
-          }}
-        >
+      {/* CAJA DEL LIBRO: el spread 1000 x 700 más grande que entra en la pantalla (ver calcularMedidas) */}
+      <div
+        ref={caja}
+        className="relative z-10 flex shrink-0 items-center justify-center"
+        style={{ width: medidas.libroW, height: medidas.libroH }}
+      >
+        <div className="relative h-full w-full" style={{ ...estiloZoom, aspectRatio: "1000 / 700" }}>
           <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-700 ease-in-out ${desplazamiento}`}>
             {/* @ts-expect-error: los tipos de react-pageflip exigen todas las props opcionales */}
             <HTMLFlipBook
@@ -1078,10 +1190,10 @@ export default function LibroInteractivo({ repos, github }: Props) {
               width={500}
               height={700}
               size="stretch"
-              minWidth={150}
-              maxWidth={700}
-              minHeight={210}
-              maxHeight={1000}
+              minWidth={100}
+              maxWidth={2000}
+              minHeight={140}
+              maxHeight={2800}
               showCover
               usePortrait={false}
               mobileScrollSupport={false}
@@ -1091,7 +1203,10 @@ export default function LibroInteractivo({ repos, github }: Props) {
               showPageCorners
               useMouseEvents
               disableFlipByClick
-              onFlip={(e: { data: number }) => setPagina(e.data)}
+              onFlip={(e: { data: number }) => {
+                setPagina(e.data);
+                resetZoom();
+              }}
             >
               <div className="pagina" data-density="hard">
                 <PaginaTapa />
@@ -1105,13 +1220,6 @@ export default function LibroInteractivo({ repos, github }: Props) {
               </div>
 
               <div className="pagina">
-                <PaginaHobbiesIntro />
-              </div>
-              <div className="pagina">
-                <PaginaHobbiesFiguritas />
-              </div>
-
-              <div className="pagina">
                 <PaginaExperiencia />
               </div>
               <div className="pagina">
@@ -1119,31 +1227,31 @@ export default function LibroInteractivo({ repos, github }: Props) {
               </div>
 
               <div className="pagina">
-                <PaginaIntro seccion={ALBUM_UXUI} folio="07" />
+                <PaginaIntro seccion={ALBUM_UXUI} folio="05" />
               </div>
               <div className="pagina">
-                <PaginaFiguritas seccion={ALBUM_UXUI} folio="08" abrirProyecto={setSlugAbierto} />
-              </div>
-
-              <div className="pagina">
-                <PaginaIntro seccion={ALBUM_DISENO} folio="09" />
-              </div>
-              <div className="pagina">
-                <PaginaFiguritas seccion={ALBUM_DISENO} folio="10" abrirProyecto={setSlugAbierto} />
+                <PaginaFiguritas seccion={ALBUM_UXUI} folio="06" abrirProyecto={setSlugAbierto} />
               </div>
 
               <div className="pagina">
-                <PaginaIntro seccion={ALBUM_VIDEO} folio="11" />
+                <PaginaIntro seccion={ALBUM_DISENO} folio="07" />
               </div>
               <div className="pagina">
-                <PaginaFiguritas seccion={ALBUM_VIDEO} folio="12" abrirProyecto={setSlugAbierto} />
+                <PaginaFiguritas seccion={ALBUM_DISENO} folio="08" abrirProyecto={setSlugAbierto} />
               </div>
 
               <div className="pagina">
-                <PaginaIntro seccion={ALBUM_REDES} folio="13" />
+                <PaginaIntro seccion={ALBUM_VIDEO} folio="09" />
               </div>
               <div className="pagina">
-                <PaginaFiguritas seccion={ALBUM_REDES} folio="14" abrirProyecto={setSlugAbierto} />
+                <PaginaFiguritas seccion={ALBUM_VIDEO} folio="10" abrirProyecto={setSlugAbierto} />
+              </div>
+
+              <div className="pagina">
+                <PaginaIntro seccion={ALBUM_REDES} folio="11" />
+              </div>
+              <div className="pagina">
+                <PaginaFiguritas seccion={ALBUM_REDES} folio="12" abrirProyecto={setSlugAbierto} />
               </div>
 
               <div className="pagina">
@@ -1166,6 +1274,56 @@ export default function LibroInteractivo({ repos, github }: Props) {
             )}
           </div>
         </div>
+      </div>
+
+      {/* Capa de desplazamiento: solo existe con el libro ampliado */}
+      {ampliado && (
+        <div
+          ref={capa}
+          aria-hidden="true"
+          className="absolute inset-0 z-[15]"
+          style={{ cursor: arrastrando ? "grabbing" : "grab", touchAction: "none" }}
+          onPointerDown={alBajarPuntero}
+          onPointerMove={alMoverPuntero}
+          onPointerUp={alSoltarPuntero}
+          onPointerCancel={alSoltarPuntero}
+          onDoubleClick={resetZoom}
+        />
+      )}
+
+      {/* Control de zoom: discreto, arriba a la derecha */}
+      <div
+        role="group"
+        aria-label="Zoom del álbum"
+        className="absolute right-3 top-3 z-50 flex items-center rounded-full border border-white/20 bg-[#1E2A44]/80 text-[#F2EFE7]/80 backdrop-blur-sm md:right-6 md:top-4"
+      >
+        <button
+          type="button"
+          onClick={alejar}
+          disabled={vista.zoom <= ZOOM_MIN}
+          aria-label="Alejar"
+          className="rounded-full p-2 transition-colors hover:text-[#FF704A] disabled:opacity-30"
+        >
+          <Minus size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={resetZoom}
+          aria-label="Restablecer zoom al 100%"
+          title="Restablecer al 100%"
+          className="min-w-[44px] px-1 text-center font-mono text-[10px] font-bold uppercase tracking-[0.12em] transition-colors hover:text-[#FF704A]"
+        >
+          {Math.round(vista.zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          onClick={acercar}
+          disabled={vista.zoom >= ZOOM_MAX}
+          aria-label="Acercar"
+          className="rounded-full p-2 transition-colors hover:text-[#FF704A] disabled:opacity-30"
+        >
+          <Plus size={14} />
+        </button>
       </div>
 
       {/* Barra inferior: número de página y, en celulares, los botones */}
