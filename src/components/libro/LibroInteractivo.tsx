@@ -626,7 +626,7 @@ function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
         ))}
       </ul>
 
-      {/* Datos de la API de GitHub (todos los repos públicos, sin forks) */}
+      
       <div className="mt-auto rounded-2xl bg-[#1E2A44] p-4 text-[#F2EFE7]">
         <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#FF704A]">
           + Desde la API de GitHub
