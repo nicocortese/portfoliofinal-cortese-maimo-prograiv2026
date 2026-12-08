@@ -89,7 +89,7 @@ export const HOBBIES: Hobby[] = [
   {
     numero: "10",
     titulo: "Música",
-    descripcion: "Me acompaña todo el día, tanto trabajando como viajando.",
+    descripcion: "Me acompaña todo el día.",
     stat: { label: "Vitalidad", value: "98" },
     icono: "musica",
     imagen: "/assets/hobbies/musica.jpg"
@@ -97,7 +97,7 @@ export const HOBBIES: Hobby[] = [
   {
     numero: "11",
     titulo: "Viajes",
-    descripcion: "Recorrer y volver con la cámara llena de paisajes.",
+    descripcion: "Recorrer y conocer paisajes.",
     stat: { label: "Vitalidad", value: "90" },
     icono: "viajes",
     imagen: "/assets/hobbies/viajar.jpg",
