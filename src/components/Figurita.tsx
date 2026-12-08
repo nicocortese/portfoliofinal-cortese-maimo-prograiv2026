@@ -21,6 +21,7 @@ interface FiguritaProps {
   posicionPortada?: string;
   icono?: IconoHobby;
   portadaCompleta?: boolean;
+  formaFija?: boolean;
   slug?: string;
   onVerProyecto?: (slug: string) => void;
 }
@@ -44,6 +45,7 @@ export function Figurita({
   posicionPortada,
   icono,
   portadaCompleta = false,
+  formaFija = false,
   slug,
   onVerProyecto,
 }: FiguritaProps) {
@@ -70,7 +72,7 @@ export function Figurita({
 
   const forma = proporcion ? Math.min(1.05, Math.max(0.6, proporcion * 0.82)) : 2.5 / 3.5;
   const estiloTarjeta = compacta
-    ? destacada
+    ? destacada || formaFija
       ? { width: "100%", height: "100%" }
       : { aspectRatio: forma, width: `min(100cqw, 100cqh * ${forma})` }
     : undefined;
@@ -275,10 +277,10 @@ export function Figurita({
               />
             )}
 
-            <div className="relative flex shrink-0 items-start justify-between gap-2">
+            <div className={`relative flex shrink-0 items-start justify-between ${denso ? "gap-1" : "gap-2"}`}>
               <h3
                 className={`line-clamp-2 min-w-0 font-display font-bold uppercase leading-tight ${
-                  denso ? "text-[13px]" : "text-[17px]"
+                  denso ? "text-[min(13px,11cqw)] tracking-tight" : "text-[17px]"
                 }`}
               >
                 {titulo}
