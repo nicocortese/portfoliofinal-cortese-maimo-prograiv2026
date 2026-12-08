@@ -127,8 +127,12 @@ function Hoja({ children, lado, folio }: { children: ReactNode; lado: "izq" | "d
             }`}
           >
             {folio}
-            <Cruz className="h-2.5 w-2.5 text-[#FF704A]" />
-            <span>Álbum 2026</span>
+            {lado === "der" && (
+              <>
+                <Cruz className="h-2.5 w-2.5 text-[#FF704A]" />
+                <span>Álbum 2026</span>
+              </>
+            )}
           </span>
         </div>
       </Lienzo>
@@ -307,9 +311,7 @@ function PaginaPerfil() {
 
       <div className="mt-4 flex flex-col gap-2 text-[13px] font-light leading-snug text-[#1E2A44]/80">
         {PERFIL.bio.map((parrafo) => (
-          <p key={parrafo.slice(0, 30)} className="line-clamp-3">
-            {parrafo}
-          </p>
+          <p key={parrafo.slice(0, 30)}>{parrafo}</p>
         ))}
       </div>
 
@@ -392,7 +394,7 @@ function LogoInstitucion({ logo, destacado = false }: { logo?: string; destacado
   return (
     <span
       className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl ${
-        destacado ? "bg-[#FF704A] text-[#1E2A44]" : "bg-[#F2EFE7] text-[#FF704A]"
+        destacado ? "bg-white text-[#1E2A44]" : "bg-[#F2EFE7] text-[#FF704A]"
       }`}
     >
       {logo ? (
@@ -517,17 +519,6 @@ function PaginaIntro({ seccion, folio }: { seccion: AlbumSection; folio: string 
       {/* Qué figuritas trae la sección */}
       <div className="mt-auto pt-4">
         <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#1E2A44]/50">En esta sección</span>
-        <ul className="mt-1.5 flex flex-wrap gap-1.5">
-          {seccion.figures.map((figura) => (
-            <li
-              key={figura.numero}
-              className="flex items-center gap-1.5 rounded-full border border-[#1E2A44]/15 bg-white px-2.5 py-1 text-[11px] font-medium"
-            >
-              <span className="font-mono text-[9px] font-bold text-[#FF704A]">#{figura.numero}</span>
-              {figura.titulo}
-            </li>
-          ))}
-        </ul>
       </div>
     </Hoja>
   );
@@ -586,9 +577,37 @@ function PaginaFiguritas({
 
 const PRINCIPIOS = ["Componentes reutilizables", "Performance y carga liviana", "Accesibilidad desde el boceto"];
 
+/* --- Contador de GitHub --- */
+function Contador({ valor }: { valor: number }) {
+  const [visible, setVisible] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setVisible(valor);
+      return;
+    }
+
+    let frame = 0;
+    const inicio = performance.now();
+    const duracion = 900;
+
+    const paso = (ahora: number) => {
+      const progreso = Math.min(1, (ahora - inicio) / duracion);
+      setVisible(Math.round(valor * (1 - Math.pow(1 - progreso, 3))));
+      if (progreso < 1) frame = requestAnimationFrame(paso);
+    };
+
+    frame = requestAnimationFrame(paso);
+    return () => cancelAnimationFrame(frame);
+  }, [valor]);
+
+  return <>{String(visible).padStart(2, "0")}</>;
+}
+
 function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
   // HTML siempre aparece: es la base de todos los proyectos web.
   const lenguajes = github ? ["HTML", ...github.lenguajes.filter((l) => l !== "HTML")].slice(0, 6) : [];
+  const [replay, setReplay] = useState(0);
 
   return (
     <Hoja lado="izq" folio="13">
@@ -627,29 +646,63 @@ function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
       </ul>
 
       
-      <div className="mt-auto rounded-2xl bg-[#1E2A44] p-4 text-[#F2EFE7]">
-        <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#FF704A]">
-          + Desde la API de GitHub
-        </span>
+      <div className="github-panel group/github relative mt-auto overflow-hidden rounded-2xl bg-[#1E2A44] p-4 text-[#F2EFE7] transition-shadow duration-300 hover:shadow-[0_16px_36px_rgba(30,42,68,0.4)]">
+        <div className="relative flex items-center justify-between gap-2">
+          <span className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#FF704A]">
+            + Desde la API de GitHub
+          </span>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[8px] uppercase tracking-[0.12em] text-[#F2EFE7]/55">
+            <span className="github-sync h-1.5 w-9 overflow-hidden rounded-full bg-white/10">
+              <span className="github-sync-barra block h-full w-1/2 rounded-full bg-[#4ADE80]/80" />
+            </span>
+            sync
+          </span>
+        </div>
         {github ? (
           <>
-            <dl className="mt-3 grid grid-cols-3 gap-2">
-              {[
-                { label: "Repos públicos", valor: String(github.totalRepos).padStart(2, "0") },
-                { label: "Con deploy", valor: String(github.conDeploy).padStart(2, "0") },
-                { label: "Último push", valor: github.ultimoPush ? formatearFecha(github.ultimoPush) : "—" },
-              ].map((dato) => (
-                <div key={dato.label}>
-                  <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">{dato.label}</dt>
-                  <dd className="font-display text-[22px] font-black capitalize leading-tight">{dato.valor}</dd>
-                </div>
-              ))}
+            <dl
+              className="relative mt-3 grid grid-cols-3 gap-2"
+              onMouseEnter={() => setReplay((n) => n + 1)}
+            >
+              <div>
+                <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">Repos</dt>
+                <dd className="origin-left font-display text-[22px] font-black leading-tight tabular-nums transition-transform duration-300 hover:scale-105">
+                  <Contador key={`repos-${replay}`} valor={github.totalRepos} />
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">Con deploy</dt>
+                <dd className="origin-left font-display text-[22px] font-black leading-tight tabular-nums transition-transform duration-300 hover:scale-105">
+                  <Contador key={`deploy-${replay}`} valor={github.conDeploy} />
+                </dd>
+              </div>
+              <div>
+                <dt className="font-mono text-[8px] uppercase tracking-[0.14em] text-[#F2EFE7]/65">Último push</dt>
+                <dd className="pt-1 font-display text-[12px] font-black leading-tight tabular-nums">
+                  {github.ultimoPush ? formatearFecha(github.ultimoPush) : "—"}
+                </dd>
+              </div>
             </dl>
-            <ul className="mt-3 flex flex-wrap gap-1.5">
-              {lenguajes.map((lenguaje) => (
+
+            <div className="relative mt-3 flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.07] px-2 py-1.5 transition-colors duration-300 hover:border-[#4ADE80]/35 hover:bg-white/[0.11]">
+              <span className="relative flex h-2 w-2 shrink-0">
+                <span className="github-pulso absolute inline-flex h-full w-full rounded-full bg-[#4ADE80]" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-[#4ADE80] shadow-[0_0_7px_rgba(74,222,128,0.85)]" />
+              </span>
+              <span className="font-mono text-[8px] font-bold uppercase tracking-[0.12em] text-[#F2EFE7]/85">
+                Deploy en vivo · Vercel
+              </span>
+              <span className="ml-auto font-mono text-[8px] uppercase tracking-[0.12em] text-[#F2EFE7]/55">
+                Astro + islas React
+              </span>
+            </div>
+
+            <ul className="relative mt-3 flex flex-wrap gap-1.5">
+              {lenguajes.map((lenguaje, i) => (
                 <li
                   key={lenguaje}
-                  className="rounded-full bg-white/10 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.12em]"
+                  style={{ animationDelay: `${120 + i * 70}ms` }}
+                  className="github-tag rounded-full bg-white/10 px-2.5 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.12em] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#FF704A] hover:text-[#1E2A44] hover:shadow-[0_4px_10px_rgba(255,112,74,0.35)]"
                 >
                   {lenguaje}
                 </li>
@@ -657,15 +710,18 @@ function PaginaFrontendIntro({ github }: { github: GithubResumen | null }) {
             </ul>
           </>
         ) : (
-          <p className="mt-2 text-[12px] text-[#F2EFE7]/75">No se pudieron cargar los datos de GitHub en este build.</p>
+          <p className="relative mt-2 text-[12px] text-[#F2EFE7]/75">
+            No se pudieron cargar los datos de GitHub en este build.
+          </p>
         )}
         <a
           href={`https://github.com/${GITHUB_USER}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-3 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FF704A] hover:text-[#F2EFE7]"
+          className="group relative mt-3 inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#FF704A] hover:text-[#F2EFE7]"
         >
-          github.com/{GITHUB_USER} <ArrowUpRight size={13} />
+          github.com/{GITHUB_USER}
+          <ArrowUpRight size={13} className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
         </a>
       </div>
     </Hoja>
