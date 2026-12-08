@@ -37,7 +37,7 @@ export const ALBUM_UXUI: AlbumSection = {
   id: "uxui",
   indice: "01",
   titulo: "UX / UI",
-  bajada: "Diseño de productos digitales, wireframing interactivo, sistemas de diseño escalables y flujos de usuario optimizados para conversión.",
+  bajada: "Diseño de productos digitales, wireframing interactivo, sistemas de diseño escalables y flujos de usuario optimizados.",
   enfoques: ["Figma", "Experiencia de Usuario", "Design Systems", "Wireframing", "User Research", "Prototipado"],
   portada: "/assets/uxui.jpg",
   figures: [
@@ -87,7 +87,7 @@ export const ALBUM_DISENO: AlbumSection = {
   id: "diseno",
   indice: "02",
   titulo: "Diseño gráfico",
-  bajada: "Sistemas de identidad visual integral para canales de streaming (UmaiVerse), series de afiches deportivos y fotocomposición hiperrealista.",
+  bajada: "Sistemas de identidad visual integral para canales de streaming",
   enfoques: ["Photoshop", "Illustrator", "Identidad visual", "Piezas gráficas", "Branding", "Posters", "Composición"],
   portada: "/assets/disenografico.jpg",
   figures: [
@@ -165,7 +165,7 @@ export const ALBUM_REDES: AlbumSection = {
   id: "redes",
   indice: "04",
   titulo: "Redes",
-  bajada: "Estrategia de comunicación visual y producción de contenido integral orientado a identidad de marca, hotelería y gastronomía.",
+  bajada: "Estrategia de comunicación visual y producción de contenido integral orientado a identidad de marca.",
   enfoques: ["Social Media", "Instagram", "Facebook", "Estrategia", "Campañas", "Identidad"],
   portada: "/assets/redessociales.jpg",
   figures: [
