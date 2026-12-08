@@ -372,7 +372,7 @@ export function Figurita({
                 <ArrowUpRight size={denso ? 12 : 14} strokeWidth={2.5} />
               </button>
             ) : (
-              <span className="relative mt-auto block pt-2 font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-[#F2EFE7]/75">
+              <span className={`relative block pt-2 ${soloFicha || destacada ? "mt-auto" : ""} font-mono text-[8px] font-bold uppercase tracking-[0.16em] text-[#F2EFE7]/75`}>
                 Cortese 2026
               </span>
             )}
