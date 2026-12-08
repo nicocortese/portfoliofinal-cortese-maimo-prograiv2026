@@ -148,7 +148,7 @@ export function Figurita({
               </div>
 
               <div className="absolute inset-x-2.5 bottom-2.5">
-                <h3 className="line-clamp-2 font-display text-[16px] font-black uppercase leading-[0.92] tracking-tight text-[#F2EFE7] drop-shadow-md">
+                <h3 className="line-clamp-2 pt-[0.15em] font-display text-[16px] font-black uppercase leading-[0.92] tracking-tight text-[#F2EFE7] drop-shadow-md">
                   {titulo}
                 </h3>
                 <div className="mt-1 flex items-end justify-between gap-2">

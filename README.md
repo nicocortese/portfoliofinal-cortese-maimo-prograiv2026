@@ -53,7 +53,7 @@ npm run preview
 
 5 - **Explicación de componentes propios relevantes:**
 * libro/LibroInteractivo.tsx (principal):
-Es el núcleo de la aplicación. Monta el HTMLFlipBook, administra el estado global de navegación (página actual, saltos directos desde el índice, apertura de modals) y estructura las 17 páginas del álbum mediante funciones internas especializadas (Hoja, Encabezado, PaginaFiguritas, PaginaHobbiesFiguritas, PaginaFrontendProyectos, PaginaContratapa).
+Es el núcleo de la aplicación. Monta el HTMLFlipBook, administra el estado global de navegación (página actual, saltos directos desde el índice, apertura de modals) y estructura las 18 páginas del álbum mediante funciones internas especializadas (Hoja, Encabezado, PaginaFiguritas, PaginaHobbiesFiguritas, PaginaFrontendProyectos, PaginaContratapa).
 
 * Figurita.tsx (Pieza coleccionable reutilizable):
 Representa la unidad visual central del diseño. Implementa un giro 3D limpio (sin transformaciones residuales en reposo para evitar desenfoque de texto) y soporta variantes full-bleed para hobbies y tarjetas con marco editorial para proyectos mediante props (ajustePortada, posicionPortada, icono, destacada). Al girarse revela metadata puntual (Proyecto, Año, Cliente o Vitalidad e íconos).
@@ -116,7 +116,7 @@ En escritorio (>= 1024px), LibroInteractivo despliega el álbum a doble página 
 
 
 ### Pendiente o mejorable
-- **Modularizar el componente `LibroInteractivo.tsx`:** Hoy concentra la lógica del libro junto con las funciones internas de las 17 páginas. El siguiente paso técnico sería separar cada página en su propio archivo dentro de `src/components/libro/paginas/` para que el código sea más limpio y fácil de mantener a futuro.
+- **Modularizar el componente `LibroInteractivo.tsx`:** Hoy concentra la lógica del libro junto con las funciones internas de las 18 páginas. El siguiente paso técnico sería separar cada página en su propio archivo dentro de `src/components/libro/paginas/` para que el código sea más limpio y fácil de mantener a futuro.
 
 ### Uso de Inteligencia Artificial
 Durante el desarrollo utilicé herramientas de inteligencia artificial (asistentes de código y lenguaje) como apoyo técnico para acelerar iteraciones, siempre manteniendo el control sobre el diseño, la arquitectura y la verificación final del portfolio.
